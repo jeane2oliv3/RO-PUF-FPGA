@@ -7,6 +7,7 @@ module ro_puf #(
     input  logic              clk,
     input  logic              rst_n,
     input  logic              ro_en,
+    input  logic              clear,
     input  logic              sample,
     output logic [RESP_W-1:0] response
 );
@@ -16,14 +17,17 @@ module ro_puf #(
 
     generate
         for (genvar i = 0; i < N_RO; i++) begin : g_ro
-            ring_oscillator u_ro (
+            ring_oscillator #(
+                .STAGES(3),
+                .ID(i)
+            ) u_ro (
                 .en(ro_en),
                 .ro_out(ro_out[i])
             );
 
-            always_ff @(posedge ro_out[i] or negedge rst_n) begin
-                if (!rst_n) cnt[i] <= '0;
-                else if (ro_en) cnt[i] <= cnt[i] + 1'b1;
+            always_ff @(posedge ro_out[i] or negedge rst_n or posedge clear) begin
+                if (!rst_n || clear) cnt[i] <= '0;
+                else if (ro_en)      cnt[i] <= cnt[i] + 1'b1;
             end
         end
     endgenerate
