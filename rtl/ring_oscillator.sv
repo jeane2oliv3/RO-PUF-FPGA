@@ -1,17 +1,22 @@
 `timescale 1ns/1ps
 module ring_oscillator #(
-    parameter int STAGES = 3
+    parameter int STAGES = 3,
+    parameter int ID     = 0
 )(
     input  logic en,
     output logic ro_out
 );
 `ifdef SIMULATION
     logic osc;
+    // Variação determinística por instância para diferenciar as frequências na simulação
+    localparam realtime HALF_PERIOD = 1.0 + (ID % 7) * 0.07;
+
     initial osc = 1'b0;
-    always #1 osc = en ? ~osc : 1'b0;
+    always #(HALF_PERIOD) osc = en ? ~osc : 1'b0;
     assign ro_out = osc;
 `else
     (* altera_attribute = "-name KEEP ON" *) logic [STAGES-1:0] inv;
+
     assign inv[0] = en ? ~inv[STAGES-1] : 1'b0;
 
     generate
