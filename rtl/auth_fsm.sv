@@ -11,39 +11,44 @@ module auth_fsm #(
     input  logic [NONCE_W-1:0] nonce,
     input  logic [RESP_W-1:0]  puf_resp,
     output logic               ro_en,
+    output logic               clear,
     output logic               sample,
     output logic [HASH_W-1:0]  response_hash,
     output logic               done,
     output logic               error
 );
     typedef enum logic [2:0] {
-        IDLE, RO_ON, SAMPLE_ST, MASK, HASH, DONE, ERR
+        IDLE, RO_ON, SAMPLE_ST, SAMPLE_WAIT, MASK, HASH, DONE, ERR
     } state_t;
 
     state_t state;
-    logic [15:0] timer;
-    logic [RESP_W-1:0] masked, permuted;
-    logic [HASH_W-1:0] hash_in, hash_out_i;
+    logic [$clog2(WINDOW_CYCLES+1)-1:0] timer;
+    logic [HASH_W-1:0] hash_in_c, hash_out_i;
+    logic [RESP_W-1:0] masked_c, permuted_c;
     logic [NONCE_W-1:0] last_nonce;
     logic nonce_seen;
 
     light_hash #(.IN_W(HASH_W), .OUT_W(HASH_W)) u_hash (
-        .din(hash_in),
+        .din(hash_in_c),
         .dout(hash_out_i)
     );
+
+    always_comb begin
+        masked_c   = puf_resp ^ nonce[RESP_W-1:0];
+        permuted_c = {masked_c[RESP_W/2-1:0], masked_c[RESP_W-1:RESP_W/2]};
+        hash_in_c  = {{(HASH_W-RESP_W-NONCE_W){1'b0}}, permuted_c, nonce};
+    end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= IDLE;
             timer <= '0;
             ro_en <= 1'b0;
+            clear <= 1'b1;
             sample <= 1'b0;
             done <= 1'b0;
             error <= 1'b0;
             response_hash <= '0;
-            masked <= '0;
-            permuted <= '0;
-            hash_in <= '0;
             last_nonce <= '0;
             nonce_seen <= 1'b0;
         end else begin
@@ -53,6 +58,7 @@ module auth_fsm #(
             case (state)
                 IDLE: begin
                     ro_en <= 1'b0;
+                    clear <= 1'b1;
                     error <= 1'b0;
                     if (start) begin
                         if (nonce_seen && (nonce == last_nonce)) begin
@@ -62,6 +68,7 @@ module auth_fsm #(
                             nonce_seen <= 1'b1;
                             last_nonce <= nonce;
                             timer <= '0;
+                            clear <= 1'b0;
                             state <= RO_ON;
                         end
                     end
@@ -69,6 +76,7 @@ module auth_fsm #(
 
                 RO_ON: begin
                     ro_en <= 1'b1;
+                    clear <= 1'b0;
                     if (timer == WINDOW_CYCLES-1) begin
                         timer <= '0;
                         state <= SAMPLE_ST;
@@ -80,13 +88,15 @@ module auth_fsm #(
                 SAMPLE_ST: begin
                     ro_en <= 1'b0;
                     sample <= 1'b1;
+                    state <= SAMPLE_WAIT;
+                end
+
+                SAMPLE_WAIT: begin
+                    sample <= 1'b0;
                     state <= MASK;
                 end
 
                 MASK: begin
-                    masked <= puf_resp ^ nonce[RESP_W-1:0];
-                    permuted <= {masked[RESP_W/2-1:0], masked[RESP_W-1:RESP_W/2]};
-                    hash_in <= {{(HASH_W-RESP_W-NONCE_W){1'b0}}, permuted, nonce};
                     state <= HASH;
                 end
 
