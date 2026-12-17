@@ -1,5 +1,7 @@
 set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CSXFC6D6F31C6
 set_global_assignment -name TOP_LEVEL_ENTITY top
+
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ring_oscillator.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ro_puf.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/light_hash.sv
