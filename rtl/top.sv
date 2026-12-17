@@ -8,7 +8,7 @@ module top (
     output logic        done,
     output logic        error
 );
-    logic ro_en, sample;
+    logic ro_en, clear, sample;
     logic [15:0] puf_resp;
 
     ro_puf #(
@@ -19,6 +19,7 @@ module top (
         .clk(clk),
         .rst_n(rst_n),
         .ro_en(ro_en),
+        .clear(clear),
         .sample(sample),
         .response(puf_resp)
     );
@@ -35,6 +36,7 @@ module top (
         .nonce(nonce),
         .puf_resp(puf_resp),
         .ro_en(ro_en),
+        .clear(clear),
         .sample(sample),
         .response_hash(response_hash),
         .done(done),
